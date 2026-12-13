@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { paginas } from '../config/navegacao.js'
+import { supabase } from '../lib/supabase.js'
 
 export default function Layout() {
   return (
@@ -11,6 +12,7 @@ export default function Layout() {
             <Icone size={20} aria-hidden="true" /><span>{titulo}</span>
           </NavLink>
         ))}
+        <button className="sair" onClick={() => supabase.auth.signOut()}>Sair</button>
       </nav>
       <main><Outlet /></main>
     </div>
