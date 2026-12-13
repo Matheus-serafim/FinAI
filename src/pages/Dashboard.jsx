@@ -9,6 +9,14 @@ export default function Dashboard() {
   const [periodo, setPeriodo] = useState('mes')
   const [erro, setErro] = useState('')
   const [proximas, setProximas] = useState([])
+  const [guardado, setGuardado] = useState(null)
+
+  useEffect(() => {
+    supabase.rpc('total_guardado').then(({ data, error }) => {
+      if (error) setErro(error.message)
+      else setGuardado(data)
+    })
+  }, [])
 
   useEffect(() => {
     const inicio_mes = `${new Date().toLocaleDateString('en-CA').slice(0, 7)}-01`
@@ -40,7 +48,8 @@ export default function Dashboard() {
       {erro && <p role="alert">{erro}</p>}
       <section className="saldo">
         <h2>Saldo disponível</h2>
-        <p className="valor">{formatarCentavos(resumo?.saldo)}</p>
+        <p className="valor">{formatarCentavos(resumo && guardado !== null ? resumo.saldo - guardado : null)}</p>
+        <p>Guardado em caixinhas: <strong>{formatarCentavos(guardado)}</strong></p>
         <div className="periodo" role="group" aria-label="Período">
           <button aria-pressed={mes} onClick={() => setPeriodo('mes')}>Este mês</button>
           <button aria-pressed={!mes} onClick={() => setPeriodo('tudo')}>Tudo</button>

@@ -10,7 +10,12 @@ export default function Contas() {
 
   const [transferencias, setTransferencias] = useState([])
 
+  const [guardadas, setGuardadas] = useState([])
+
   async function carregar() {
+    const g = await supabase.from('contas').select('id').eq('guardado', true)
+    if (g.error) return setErro(g.error.message)
+    setGuardadas(g.data.map((c) => c.id))
     const t = await supabase.from('transferencias').select('*').order('data', { ascending: false })
     if (t.error) return setErro(`Não foi possível carregar: ${t.error.message}`)
     setTransferencias(t.data)
@@ -66,6 +71,12 @@ export default function Contas() {
   const nomeConta = (id) => contas?.find((c) => c.id === id)?.nome
   const opcoes = contas?.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)
 
+  async function marcar(conta, guardado) {
+    const { error } = await supabase.from('contas').update({ guardado }).eq('id', conta.id)
+    if (error) return setErro(error.message)
+    carregar()
+  }
+
   async function excluir(conta) {
     if (!window.confirm(`Excluir a conta "${conta.nome}"?`)) return
     const { error } = await supabase.from('contas').delete().eq('id', conta.id)
@@ -90,6 +101,10 @@ export default function Contas() {
             {contas.map((conta) => (
               <li key={conta.id}>
                 <span>{conta.nome}</span>
+                <label>
+                  <input type="checkbox" checked={guardadas.includes(conta.id)}
+                    onChange={(e) => marcar(conta, e.target.checked)} /> Caixinha
+                </label>
                 <strong>{formatarCentavos(conta.saldo_atual_centavos)}</strong>
                 <button onClick={() => excluir(conta)}>Excluir</button>
               </li>

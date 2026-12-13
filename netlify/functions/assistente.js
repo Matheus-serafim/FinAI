@@ -17,17 +17,19 @@ async function montarContexto(db) {
     db.from('faturas').select('vencimento, total_centavos').lte('vencimento', limite),
     db.from('compromissos_situacao').select('categoria, valor_centavos, vencimento, situacao').neq('situacao', 'Paga').lte('vencimento', limite),
     db.from('metas_progresso').select('prazo, falta_centavos, por_mes_centavos'),
+    db.rpc('total_guardado'),
   ])
   const falha = consultas.find((c) => c.error)
   if (falha) throw new Error(falha.error.message)
-  const [resumo, gastos, faturas, contas, metas] = consultas.map((c) => c.data)
+  const [resumo, gastos, faturas, contas, metas, guardado] = consultas.map((c) => c.data)
   const aPagar = soma(faturas, 'total_centavos') + soma(contas, 'valor_centavos')
 
   return [
     `Data de hoje: ${hoje}`,
-    `Saldo nas contas: ${reais(resumo.saldo)}`,
+    `Saldo disponível para gastar: ${reais(resumo.saldo - guardado)}`,
+    `Guardado em caixinhas (reserva, não contar para compras): ${reais(guardado)}`,
     `Faturas e contas a pagar em até 30 dias (inclui atrasadas): ${reais(aPagar)}`,
-    `Saldo menos esses pagamentos: ${reais(resumo.saldo - aPagar)}`,
+    `Saldo menos esses pagamentos: ${reais(resumo.saldo - guardado - aPagar)}`,
     `Receitas recebidas no mês: ${reais(resumo.receitas_mes)}. Despesas do mês: ${reais(resumo.despesas_mes)}`,
     ...gastos.map((g) => `Gasto do mês em ${g.categoria}: ${reais(g.total)}`),
     ...contas.map((c) => `A pagar (${c.categoria}, ${c.situacao}): ${reais(c.valor_centavos)} em ${c.vencimento}`),
