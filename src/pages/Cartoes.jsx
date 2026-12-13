@@ -76,6 +76,13 @@ export default function Cartoes() {
     carregar()
   }
 
+  async function mudarCategoria(compra, categoria) {
+    setErro('')
+    const { error } = await supabase.from('compras_cartao').update({ categoria }).eq('id', compra.id)
+    if (error) return setErro(`Não foi possível salvar: ${error.message}`)
+    carregar()
+  }
+
   async function excluir(compra) {
     if (!window.confirm(`Excluir "${compra.descricao}" e todas as parcelas?`)) return
     const { error } = await supabase.from('compras_cartao').delete().eq('id', compra.id)
@@ -157,8 +164,12 @@ export default function Cartoes() {
         {dados.compras.map((c) => (
           <li key={c.id}>
             <span>{c.descricao} ({c.num_parcelas}x, {dataBR(c.data)})<br />
-              <small>{c.categoria}, {dados.cartoes.find((cartao) => cartao.id === c.cartao_id)?.nome}</small>
+              <small>{dados.cartoes.find((cartao) => cartao.id === c.cartao_id)?.nome}</small>
             </span>
+            <select aria-label={`Categoria de ${c.descricao}`} value={c.categoria} style={{ font: 'inherit', padding: '.5rem', borderRadius: '.6rem', border: '1px solid var(--borda)', background: 'var(--superficie)', color: 'var(--texto)' }}
+              onChange={(e) => mudarCategoria(c, e.target.value)}>
+              {categorias.map((categoria) => <option key={categoria}>{categoria}</option>)}
+            </select>
             <strong>{formatarCentavos(c.total_centavos)}</strong>
             <button onClick={() => excluir(c)}>Excluir</button>
           </li>
