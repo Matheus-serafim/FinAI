@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import Contas from './pages/Contas.jsx'
 import EmConstrucao from './pages/EmConstrucao.jsx'
 import { paginas } from './config/navegacao.js'
 
@@ -9,7 +10,8 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
-        {paginas.slice(1).map((p) => (
+        <Route path="/configuracoes" element={<Contas />} />
+        {paginas.slice(1).filter((p) => p.caminho !== '/configuracoes').map((p) => (
           <Route key={p.caminho} path={p.caminho} element={<EmConstrucao titulo={p.titulo} />} />
         ))}
         <Route path="*" element={<Navigate to="/" replace />} />
