@@ -8,8 +8,13 @@ export default function Contas() {
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
 
+  const [transferencias, setTransferencias] = useState([])
+
   async function carregar() {
-    const { data, error } = await supabase.from('contas').select('*').order('criado_em')
+    const t = await supabase.from('transferencias').select('*').order('data', { ascending: false })
+    if (t.error) return setErro(`Não foi possível carregar: ${t.error.message}`)
+    setTransferencias(t.data)
+    const { data, error } = await supabase.from('contas_saldos').select('*').order('criado_em')
     if (error) return setErro(`Não foi possível carregar: ${error.message}`)
     setContas(data)
   }
@@ -35,6 +40,32 @@ export default function Contas() {
     carregar()
   }
 
+  async function transferir(evento) {
+    evento.preventDefault()
+    const formulario = evento.currentTarget
+    const { valor, ...campos } = Object.fromEntries(new FormData(formulario))
+    const centavos = reaisParaCentavos(valor)
+    if (!(centavos > 0)) return setErro('Valor inválido. Exemplo: 100,00')
+    if (campos.origem_id === campos.destino_id) return setErro('Escolha contas diferentes.')
+    setErro('')
+    setSalvando(true)
+    const { error } = await supabase.from('transferencias').insert({ ...campos, valor_centavos: centavos })
+    setSalvando(false)
+    if (error) return setErro(`Não foi possível transferir: ${error.message}`)
+    formulario.reset()
+    carregar()
+  }
+
+  async function desfazer(id) {
+    if (!window.confirm('Excluir esta transferência?')) return
+    const { error } = await supabase.from('transferencias').delete().eq('id', id)
+    if (error) return setErro(error.message)
+    carregar()
+  }
+
+  const nomeConta = (id) => contas?.find((c) => c.id === id)?.nome
+  const opcoes = contas?.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)
+
   async function excluir(conta) {
     if (!window.confirm(`Excluir a conta "${conta.nome}"?`)) return
     const { error } = await supabase.from('contas').delete().eq('id', conta.id)
@@ -59,12 +90,33 @@ export default function Contas() {
             {contas.map((conta) => (
               <li key={conta.id}>
                 <span>{conta.nome}</span>
-                <strong>{formatarCentavos(conta.saldo_inicial_centavos)}</strong>
+                <strong>{formatarCentavos(conta.saldo_atual_centavos)}</strong>
                 <button onClick={() => excluir(conta)}>Excluir</button>
               </li>
             ))}
           </ul>
         )}
+
+      {contas?.length > 1 && (
+        <>
+          <h2>Transferir entre contas</h2>
+          <form className="contas-form" onSubmit={transferir}>
+            <label>De<select name="origem_id">{opcoes}</select></label>
+            <label>Para<select name="destino_id" defaultValue={contas[1].id}>{opcoes}</select></label>
+            <label>Valor<input name="valor" inputMode="decimal" required /></label>
+            <button disabled={salvando}>Transferir</button>
+          </form>
+        </>
+      )}
+      <ul className="contas-lista">
+        {transferencias.map((t) => (
+          <li key={t.id}>
+            <span>{nomeConta(t.origem_id)} → {nomeConta(t.destino_id)}, {t.data.split('-').reverse().join('/')}</span>
+            <strong>{formatarCentavos(t.valor_centavos)}</strong>
+            <button onClick={() => desfazer(t.id)}>Excluir</button>
+          </li>
+        ))}
+      </ul>
     </>
   )
 }
