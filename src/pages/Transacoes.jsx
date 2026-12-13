@@ -18,6 +18,21 @@ export default function Transacoes() {
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
 
+  const [editando, setEditando] = useState(null)
+  const [filtro, setFiltro] = useState({ mes: '', tipo: '', categoria: '', forma_pagamento: '' })
+
+  const filtrar = (evento) => setFiltro({ ...filtro, [evento.target.name]: evento.target.value })
+  const visiveis = lista?.filter((item) =>
+    (!filtro.mes || item.data.startsWith(filtro.mes))
+    && ['tipo', 'categoria', 'forma_pagamento'].every((campo) => !filtro[campo] || item[campo] === filtro[campo]))
+
+  function editar(item) {
+    setTipo(item?.tipo ?? 'despesa')
+    setEditando(item)
+    setErro('')
+    window.scrollTo({ top: 0 })
+  }
+
   async function carregar() {
     const [c, t] = await Promise.all([
       supabase.from('contas').select('id, nome').order('criado_em'),
@@ -42,11 +57,13 @@ export default function Transacoes() {
 
     setErro('')
     setSalvando(true)
-    const { error } = await supabase.from('transacoes')
-      .insert({ ...campos, tipo, valor_centavos: centavos })
+    const registro = { ...campos, tipo, valor_centavos: centavos }
+    const tabela = supabase.from('transacoes')
+    const { error } = await (editando ? tabela.update(registro).eq('id', editando.id) : tabela.insert(registro))
     setSalvando(false)
     if (error) return setErro(`Não foi possível salvar: ${error.message}`)
-    formulario.reset()
+    if (editando) editar(null)
+    else formulario.reset()
     carregar()
   }
 
@@ -54,41 +71,65 @@ export default function Transacoes() {
     if (!window.confirm(`Excluir "${item.descricao}"?`)) return
     const { error } = await supabase.from('transacoes').delete().eq('id', item.id)
     if (error) return setErro(`Não foi possível excluir: ${error.message}`)
+    if (editando?.id === item.id) editar(null)
     carregar()
   }
 
   return (
     <>
       <h1>Transações</h1>
-      <form className="contas-form" onSubmit={adicionar}>
+      {editando && <h2>Editando: {editando.descricao}</h2>}
+      {/* a key recria o formulário, carregando os valores do item editado */}
+      <form className="contas-form" onSubmit={adicionar} key={editando?.id ?? 'novo'}>
         <label>Tipo
           <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
             <option value="despesa">Despesa</option>
             <option value="receita">Receita</option>
           </select>
         </label>
-        <label>Descrição<input name="descricao" required /></label>
-        <label>Valor<input name="valor" inputMode="decimal" placeholder="0,00" required /></label>
-        <label>Categoria<select name="categoria">{opcoes(categorias[tipo])}</select></label>
-        <label>Data<input name="data" type="date" defaultValue={hoje()} max={hoje()} required /></label>
-        <label>Forma<select name="forma_pagamento">{opcoes(formas)}</select></label>
+        <label>Descrição<input name="descricao" defaultValue={editando?.descricao} required /></label>
+        <label>Valor<input name="valor" inputMode="decimal" placeholder="0,00" defaultValue={editando && (editando.valor_centavos / 100).toFixed(2).replace('.', ',')} required /></label>
+        <label>Categoria<select name="categoria" defaultValue={editando?.categoria}>{opcoes(categorias[tipo])}</select></label>
+        <label>Data<input name="data" type="date" defaultValue={editando?.data ?? hoje()} max={hoje()} required /></label>
+        <label>Forma<select name="forma_pagamento" defaultValue={editando?.forma_pagamento}>{opcoes(formas)}</select></label>
         <label>Conta
-          <select name="conta_id" required>
+          <select name="conta_id" defaultValue={editando?.conta_id} required>
             {contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
         </label>
-        <label>Observações<input name="observacoes" /></label>
-        <button disabled={salvando || contas.length === 0}>{salvando ? 'Salvando…' : 'Adicionar'}</button>
+        <label>Observações<input name="observacoes" defaultValue={editando?.observacoes ?? ''} /></label>
+        <button disabled={salvando || contas.length === 0}>{salvando ? 'Salvando…' : editando ? 'Salvar alterações' : 'Adicionar'}</button>
+        {editando && <button type="button" onClick={() => editar(null)}>Cancelar</button>}
       </form>
       {erro && <p className="contas-erro" role="alert">{erro}</p>}
+      <h2>Filtrar</h2>
+      <div className="contas-form">
+        <label>Mês<input name="mes" type="month" value={filtro.mes} onChange={filtrar} /></label>
+        <label>Tipo
+          <select name="tipo" value={filtro.tipo} onChange={filtrar}>
+            <option value="">Todos</option><option value="despesa">Despesa</option><option value="receita">Receita</option>
+          </select>
+        </label>
+        <label>Categoria
+          <select name="categoria" value={filtro.categoria} onChange={filtrar}>
+            <option value="">Todas</option>{opcoes([...categorias.despesa, ...categorias.receita])}
+          </select>
+        </label>
+        <label>Forma
+          <select name="forma_pagamento" value={filtro.forma_pagamento} onChange={filtrar}>
+            <option value="">Todas</option>{opcoes(formas)}
+          </select>
+        </label>
+      </div>
       {lista === null ? <p>{erro ? '' : 'Carregando…'}</p>
-        : lista.length === 0 ? <p>Nenhuma transação registrada.</p>
+        : visiveis.length === 0 ? <p>Nenhuma transação encontrada.</p>
         : (
           <ul className="contas-lista">
-            {lista.map((item) => (
+            {visiveis.map((item) => (
               <li key={item.id}>
                 <span>{item.descricao}<br /><small>{item.data.split('-').reverse().join('/')}, {item.categoria}</small></span>
                 <strong>{item.tipo === 'despesa' ? '−' : '+'} {formatarCentavos(item.valor_centavos)}</strong>
+                <button onClick={() => editar(item)}>Editar</button>
                 <button onClick={() => excluir(item)}>Excluir</button>
               </li>
             ))}
