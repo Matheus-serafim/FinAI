@@ -8,18 +8,21 @@ const hoje = () => new Date().toLocaleDateString('en-CA')
 const dataBR = (data) => data.split('-').reverse().join('/')
 
 export default function Cartoes() {
-  const [dados, setDados] = useState({ cartoes: [], faturas: [], compras: [] })
+  const [dados, setDados] = useState({ cartoes: [], faturas: [], compras: [], contas: [], pagamentos: [] })
+  const [conta, setConta] = useState('')
   const [erro, setErro] = useState('')
 
   async function carregar() {
-    const [c, f, k] = await Promise.all([
+    const [c, f, k, a, g] = await Promise.all([
       supabase.from('cartoes_resumo').select('*').order('nome'),
       supabase.from('faturas').select('*').order('vencimento'),
       supabase.from('compras_cartao').select('*').order('data', { ascending: false }),
+      supabase.from('contas').select('id, nome').order('criado_em'),
+      supabase.from('pagamentos_fatura').select('*').order('data', { ascending: false }),
     ])
-    const falha = c.error || f.error || k.error
+    const falha = c.error || f.error || k.error || a.error || g.error
     if (falha) return setErro(`Não foi possível carregar: ${falha.message}`)
-    setDados({ cartoes: c.data, faturas: f.data, compras: k.data })
+    setDados({ cartoes: c.data, faturas: f.data, compras: k.data, contas: a.data, pagamentos: g.data })
   }
 
   useEffect(() => { carregar() }, [])
@@ -51,6 +54,16 @@ export default function Cartoes() {
       p_data: c.data, p_total: total, p_parcelas: Number(c.parcelas),
     })
   }
+
+  async function executar(pergunta, funcao, argumentos) {
+    if (!window.confirm(pergunta)) return
+    setErro('')
+    const { error } = await supabase.rpc(funcao, argumentos)
+    if (error) return setErro(error.message)
+    carregar()
+  }
+
+  const contaEscolhida = conta || dados.contas[0]?.id
 
   async function excluir(compra) {
     if (!window.confirm(`Excluir "${compra.descricao}" e todas as parcelas?`)) return
@@ -88,6 +101,14 @@ export default function Cartoes() {
         <button disabled={dados.cartoes.length === 0}>Registrar compra</button>
       </form>
 
+      <div className="contas-form">
+        <label>Pagar faturas com a conta
+          <select value={contaEscolhida ?? ''} onChange={(e) => setConta(e.target.value)}>
+            {dados.contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+        </label>
+      </div>
+
       {dados.cartoes.map((cartao) => (
         <section key={cartao.id}>
           <h2>{cartao.nome}: {formatarCentavos(cartao.disponivel_centavos)} disponíveis de {formatarCentavos(cartao.limite_centavos)}</h2>
@@ -96,11 +117,26 @@ export default function Cartoes() {
               <li key={f.vencimento}>
                 <span>Fatura com vencimento em {dataBR(f.vencimento)} ({f.fechada ? 'fechada' : 'aberta'})</span>
                 <strong>{formatarCentavos(f.total_centavos)}</strong>
+                <button disabled={!contaEscolhida} onClick={() => executar(
+                  `Pagar ${formatarCentavos(f.total_centavos)}?`, 'pagar_fatura',
+                  { p_cartao: cartao.id, p_vencimento: f.vencimento, p_conta: contaEscolhida },
+                )}>Pagar</button>
               </li>
             ))}
           </ul>
         </section>
       ))}
+
+      <h2>Pagamentos</h2>
+      <ul className="contas-lista">
+        {dados.pagamentos.map((g) => (
+          <li key={g.id}>
+            <span>Fatura de {dataBR(g.vencimento)}, paga em {dataBR(g.data)}</span>
+            <strong>{formatarCentavos(g.valor_centavos)}</strong>
+            <button onClick={() => executar('Estornar este pagamento?', 'estornar_pagamento', { p_id: g.id })}>Estornar</button>
+          </li>
+        ))}
+      </ul>
 
       <h2>Compras</h2>
       <ul className="contas-lista">
