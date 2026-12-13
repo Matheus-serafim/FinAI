@@ -8,21 +8,22 @@ const hoje = () => new Date().toLocaleDateString('en-CA')
 const dataBR = (data) => data.split('-').reverse().join('/')
 
 export default function Cartoes() {
-  const [dados, setDados] = useState({ cartoes: [], faturas: [], compras: [], contas: [], pagamentos: [] })
+  const [dados, setDados] = useState({ cartoes: [], faturas: [], compras: [], contas: [], pagamentos: [], parcelas: [] })
   const [conta, setConta] = useState('')
   const [erro, setErro] = useState('')
 
   async function carregar() {
-    const [c, f, k, a, g] = await Promise.all([
+    const [c, f, k, a, g, q] = await Promise.all([
       supabase.from('cartoes_resumo').select('*').order('nome'),
       supabase.from('faturas').select('*').order('vencimento'),
       supabase.from('compras_cartao').select('*').order('data', { ascending: false }),
       supabase.from('contas').select('id, nome').order('criado_em'),
       supabase.from('pagamentos_fatura').select('*').order('data', { ascending: false }),
+      supabase.from('parcelas').select('*').eq('paga', false).order('vencimento'),
     ])
-    const falha = c.error || f.error || k.error || a.error || g.error
+    const falha = c.error || f.error || k.error || a.error || g.error || q.error
     if (falha) return setErro(`Não foi possível carregar: ${falha.message}`)
-    setDados({ cartoes: c.data, faturas: f.data, compras: k.data, contas: a.data, pagamentos: g.data })
+    setDados({ cartoes: c.data, faturas: f.data, compras: k.data, contas: a.data, pagamentos: g.data, parcelas: q.data })
   }
 
   useEffect(() => { carregar() }, [])
@@ -161,19 +162,26 @@ export default function Cartoes() {
 
       <h2>Compras</h2>
       <ul className="contas-lista">
-        {dados.compras.map((c) => (
+        {dados.compras.map((c) => {
+          // a primeira parcela em aberto é a próxima a ser cobrada
+          const parcela = dados.parcelas.find((p) => p.compra_id === c.id)
+          return (
           <li key={c.id}>
             <span>{c.descricao} ({c.num_parcelas}x, {dataBR(c.data)})<br />
-              <small>{dados.cartoes.find((cartao) => cartao.id === c.cartao_id)?.nome}</small>
+              <small>{dados.cartoes.find((cartao) => cartao.id === c.cartao_id)?.nome}
+                {parcela && c.num_parcelas > 1 && `. Parcela ${parcela.numero} de ${c.num_parcelas}, total ${formatarCentavos(c.total_centavos)}`}
+                {parcela && `. Vence em ${dataBR(parcela.vencimento)}`}
+              </small>
             </span>
             <select aria-label={`Categoria de ${c.descricao}`} value={c.categoria} style={{ font: 'inherit', padding: '.5rem', borderRadius: '.6rem', border: '1px solid var(--borda)', background: 'var(--superficie)', color: 'var(--texto)' }}
               onChange={(e) => mudarCategoria(c, e.target.value)}>
               {categorias.map((categoria) => <option key={categoria}>{categoria}</option>)}
             </select>
-            <strong>{formatarCentavos(c.total_centavos)}</strong>
+            <strong>{parcela ? formatarCentavos(parcela.valor_centavos) : 'Quitada'}</strong>
             <button onClick={() => excluir(c)}>Excluir</button>
           </li>
-        ))}
+          )
+        })}
       </ul>
     </>
   )
