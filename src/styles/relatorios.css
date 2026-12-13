@@ -1,0 +1,5 @@
+.mes { margin: 1rem 0 1.5rem; }
+h3 { font-size: .9rem; font-weight: 600; color: var(--apagado); }
+.barra { display: grid; grid-template-columns: 7rem 1fr auto; align-items: center; gap: .75rem; margin: .5rem 0; }
+.barra div { background: var(--superficie); border-radius: .4rem; height: .8rem; }
+.barra i { display: block; height: 100%; border-radius: .4rem; }
