@@ -1,0 +1,3 @@
+.periodo { display: flex; gap: .5rem; margin-top: 1rem; }
+.periodo button { font: inherit; padding: .4rem .9rem; border-radius: .6rem; border: 1px solid var(--borda); background: transparent; color: var(--apagado); cursor: pointer; }
+.periodo button[aria-pressed="true"] { background: var(--superficie); color: var(--destaque); border-color: var(--destaque); }
