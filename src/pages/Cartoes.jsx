@@ -65,6 +65,17 @@ export default function Cartoes() {
 
   const contaEscolhida = conta || dados.contas[0]?.id
 
+  async function excluirCartao(cartao) {
+    if (!window.confirm(`Excluir o cartão "${cartao.nome}"?`)) return
+    setErro('')
+    const { error } = await supabase.from('cartoes').delete().eq('id', cartao.id)
+    // 23503: o banco ainda tem compras ou pagamentos ligados a este cartão
+    if (error) return setErro(error.code === '23503'
+      ? 'Estorne os pagamentos e exclua as compras deste cartão antes.'
+      : error.message)
+    carregar()
+  }
+
   async function excluir(compra) {
     if (!window.confirm(`Excluir "${compra.descricao}" e todas as parcelas?`)) return
     const { error } = await supabase.from('compras_cartao').delete().eq('id', compra.id)
@@ -112,6 +123,9 @@ export default function Cartoes() {
       {dados.cartoes.map((cartao) => (
         <section key={cartao.id}>
           <h2>{cartao.nome}: {formatarCentavos(cartao.disponivel_centavos)} disponíveis de {formatarCentavos(cartao.limite_centavos)}</h2>
+          <div className="contas-form">
+            <button onClick={() => excluirCartao(cartao)}>Excluir cartão</button>
+          </div>
           <ul className="contas-lista">
             {dados.faturas.filter((f) => f.cartao_id === cartao.id).map((f) => (
               <li key={f.vencimento}>
