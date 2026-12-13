@@ -8,6 +8,7 @@ export default function Dashboard() {
   const [resumo, setResumo] = useState(null)
   const [periodo, setPeriodo] = useState('mes')
   const [erro, setErro] = useState('')
+  const [proximas, setProximas] = useState([])
 
   useEffect(() => {
     const inicio_mes = `${new Date().toLocaleDateString('en-CA').slice(0, 7)}-01`
@@ -15,6 +16,17 @@ export default function Dashboard() {
       if (error) setErro(`Não foi possível carregar o resumo: ${error.message}`)
       else setResumo(data)
     })
+  }, [])
+
+  useEffect(() => {
+    const limite = new Date()
+    limite.setDate(limite.getDate() + 7)
+    supabase.from('compromissos_situacao').select('*').neq('situacao', 'Paga')
+      .lte('vencimento', limite.toLocaleDateString('en-CA')).order('vencimento')
+      .then(({ data, error }) => {
+        if (error) setErro(error.message)
+        else setProximas(data)
+      })
   }, [])
 
   const mes = periodo === 'mes'
@@ -40,7 +52,13 @@ export default function Dashboard() {
         </dl>
       </section>
       <div className="grade">
-        <Painel titulo="Contas próximas do vencimento" vazio="Disponível na etapa de compromissos." />
+        <section className="painel">
+          <h2>Contas próximas do vencimento</h2>
+          {proximas.length === 0 && <p>Nada vencendo nos próximos 7 dias.</p>}
+          {proximas.map((c) => (
+            <p key={c.id}>{c.descricao}: {formatarCentavos(c.valor_centavos)}, {c.vencimento.split('-').reverse().join('/')} ({c.situacao})</p>
+          ))}
+        </section>
         <Painel titulo="Faturas abertas" vazio="Disponível na etapa de cartões." />
         <Painel titulo="Evolução mensal" vazio="Disponível na etapa de relatórios." />
         <Painel titulo="Gastos por categoria" vazio="Disponível na etapa de relatórios." />

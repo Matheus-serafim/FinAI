@@ -5,6 +5,7 @@ import Contas from './pages/Contas.jsx'
 import EmConstrucao from './pages/EmConstrucao.jsx'
 import Transacoes from './pages/Transacoes.jsx'
 import Cartoes from './pages/Cartoes.jsx'
+import Compromissos from './pages/Compromissos.jsx'
 import { paginas } from './config/navegacao.js'
 
 export default function App() {
@@ -15,7 +16,8 @@ export default function App() {
         <Route path="/configuracoes" element={<Contas />} />
         <Route path="/transacoes" element={<Transacoes />} />
         <Route path="/cartoes" element={<Cartoes />} />
-        {paginas.slice(1).filter((p) => !['/configuracoes', '/transacoes', '/cartoes'].includes(p.caminho)).map((p) => (
+        <Route path="/compromissos" element={<Compromissos />} />
+        {paginas.slice(1).filter((p) => !['/configuracoes', '/transacoes', '/cartoes', '/compromissos'].includes(p.caminho)).map((p) => (
           <Route key={p.caminho} path={p.caminho} element={<EmConstrucao titulo={p.titulo} />} />
         ))}
         <Route path="*" element={<Navigate to="/" replace />} />
