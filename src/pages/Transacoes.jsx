@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { formatarCentavos, reaisParaCentavos } from '../utils/dinheiro.js'
+import Importar from '../components/Importar.jsx'
 import '../styles/contas.css'
 
 const categorias = {
@@ -78,6 +79,7 @@ export default function Transacoes() {
   return (
     <>
       <h1>Transações</h1>
+      <Importar contas={contas} existentes={lista ?? []} categorias={categorias} aoImportar={carregar} />
       {editando && <h2>Editando: {editando.descricao}</h2>}
       {/* a key recria o formulário, carregando os valores do item editado */}
       <form className="contas-form" onSubmit={adicionar} key={editando?.id ?? 'novo'}>
