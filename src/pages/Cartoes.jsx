@@ -156,7 +156,9 @@ export default function Cartoes() {
       <ul className="contas-lista">
         {dados.compras.map((c) => (
           <li key={c.id}>
-            <span>{c.descricao} ({c.num_parcelas}x, {dataBR(c.data)})</span>
+            <span>{c.descricao} ({c.num_parcelas}x, {dataBR(c.data)})<br />
+              <small>{c.categoria}, {dados.cartoes.find((cartao) => cartao.id === c.cartao_id)?.nome}</small>
+            </span>
             <strong>{formatarCentavos(c.total_centavos)}</strong>
             <button onClick={() => excluir(c)}>Excluir</button>
           </li>
