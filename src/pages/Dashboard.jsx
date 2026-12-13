@@ -1,28 +1,50 @@
+import { useEffect, useState } from 'react'
 import Painel from '../components/Painel.jsx'
+import { supabase } from '../lib/supabase.js'
 import { formatarCentavos } from '../utils/dinheiro.js'
-
-// Virá do backend. Até lá, null (nenhum valor inventado).
-const resumo = { saldo: null, receitas: null, despesas: null, economia: null }
+import '../styles/dashboard.css'
 
 export default function Dashboard() {
+  const [resumo, setResumo] = useState(null)
+  const [periodo, setPeriodo] = useState('mes')
+  const [erro, setErro] = useState('')
+
+  useEffect(() => {
+    const inicio_mes = `${new Date().toLocaleDateString('en-CA').slice(0, 7)}-01`
+    supabase.rpc('resumo_financeiro', { inicio_mes }).single().then(({ data, error }) => {
+      if (error) setErro(`Não foi possível carregar o resumo: ${error.message}`)
+      else setResumo(data)
+    })
+  }, [])
+
+  const mes = periodo === 'mes'
+  const receitas = mes ? resumo?.receitas_mes : resumo?.receitas_total
+  const despesas = mes ? resumo?.despesas_mes : resumo?.despesas_total
+  const economia = resumo && resumo.receitas_total - resumo.despesas_total
+
   return (
     <>
       <h1>Dashboard</h1>
+      {erro && <p role="alert">{erro}</p>}
       <section className="saldo">
         <h2>Saldo disponível</h2>
-        <p className="valor">{formatarCentavos(resumo.saldo)}</p>
+        <p className="valor">{formatarCentavos(resumo?.saldo)}</p>
+        <div className="periodo" role="group" aria-label="Período">
+          <button aria-pressed={mes} onClick={() => setPeriodo('mes')}>Este mês</button>
+          <button aria-pressed={!mes} onClick={() => setPeriodo('tudo')}>Tudo</button>
+        </div>
         <dl>
-          <div><dt>Receitas do mês</dt><dd>{formatarCentavos(resumo.receitas)}</dd></div>
-          <div><dt>Despesas do mês</dt><dd>{formatarCentavos(resumo.despesas)}</dd></div>
-          <div><dt>Economia acumulada</dt><dd>{formatarCentavos(resumo.economia)}</dd></div>
+          <div><dt>Receitas</dt><dd>{formatarCentavos(receitas)}</dd></div>
+          <div><dt>Despesas</dt><dd>{formatarCentavos(despesas)}</dd></div>
+          <div><dt>Economia acumulada</dt><dd>{formatarCentavos(economia)}</dd></div>
         </dl>
       </section>
       <div className="grade">
-        <Painel titulo="Contas próximas do vencimento" vazio="Cadastre um compromisso para ver os vencimentos aqui." />
-        <Painel titulo="Faturas abertas" vazio="Cadastre um cartão para acompanhar as faturas." />
-        <Painel titulo="Evolução mensal" vazio="O gráfico aparece depois dos primeiros lançamentos." />
-        <Painel titulo="Gastos por categoria" vazio="Registre despesas para ver a divisão." />
-        <Painel titulo="Alertas da IA" vazio="As recomendações usarão apenas seus dados registrados." />
+        <Painel titulo="Contas próximas do vencimento" vazio="Disponível na etapa de compromissos." />
+        <Painel titulo="Faturas abertas" vazio="Disponível na etapa de cartões." />
+        <Painel titulo="Evolução mensal" vazio="Disponível na etapa de relatórios." />
+        <Painel titulo="Gastos por categoria" vazio="Disponível na etapa de relatórios." />
+        <Painel titulo="Alertas da IA" vazio="Disponível na etapa do assistente." />
       </div>
     </>
   )
